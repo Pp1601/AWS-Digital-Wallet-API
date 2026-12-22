@@ -24,3 +24,18 @@ class DepositOut(BaseModel):
     type: Literal["deposit"]
     amount_cents: int
     balance_cents: int
+
+
+class StatementItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    transaction_id: int
+    type: Literal["deposit", "transfer"]
+    amount_cents: int
+    created_at: datetime
+
+
+class StatementPage(BaseModel):
+    items: list[StatementItem]
+    next_before_id: int | None

@@ -1,6 +1,8 @@
 import uuid
+from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.orm import Session
 
 from app.errors import AccountNotFound
@@ -40,3 +42,25 @@ def deposit(session: Session, account_id: uuid.UUID, amount_cents: int) -> Trans
     account.balance_cents += amount_cents
     session.flush()
     return transaction
+
+
+def get_statement(
+    session: Session, account_id: uuid.UUID, limit: int, before_id: int | None
+) -> Sequence[Row[tuple[int, int, str, int, datetime]]]:
+    get_account(session, account_id)  # 404 for an unknown account, not an empty page
+    query = (
+        select(
+            LedgerEntry.id,
+            LedgerEntry.transaction_id,
+            Transaction.type,
+            LedgerEntry.amount_cents,
+            LedgerEntry.created_at,
+        )
+        .join(Transaction, Transaction.id == LedgerEntry.transaction_id)
+        .where(LedgerEntry.account_id == account_id)
+        .order_by(LedgerEntry.id.desc())
+        .limit(limit)
+    )
+    if before_id is not None:
+        query = query.where(LedgerEntry.id < before_id)
+    return session.execute(query).all()

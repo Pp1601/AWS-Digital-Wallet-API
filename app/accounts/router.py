@@ -1,12 +1,18 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.accounts import service
-from app.accounts.schemas import AccountOut, DepositIn, DepositOut
+from app.accounts.schemas import (
+    AccountOut,
+    DepositIn,
+    DepositOut,
+    StatementItem,
+    StatementPage,
+)
 from app.db import get_session
 from app.errors import IdempotencyKeyRequired
 from app.idempotency import Response, hash_request, run_idempotent
@@ -27,6 +33,19 @@ def get_account(
     account_id: uuid.UUID, session: Annotated[Session, Depends(get_session)]
 ) -> Account:
     return service.get_account(session, account_id)
+
+
+@router.get("/{account_id}/statement", response_model=StatementPage)
+def get_statement(
+    account_id: uuid.UUID,
+    session: Annotated[Session, Depends(get_session)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    before_id: Annotated[int | None, Query(ge=1)] = None,
+) -> StatementPage:
+    rows = service.get_statement(session, account_id, limit, before_id)
+    items = [StatementItem.model_validate(row) for row in rows]
+    next_before_id = items[-1].id if len(items) == limit else None
+    return StatementPage(items=items, next_before_id=next_before_id)
 
 
 @router.post("/{account_id}/deposits", status_code=201, response_model=DepositOut)
