@@ -1,3 +1,8 @@
+from typing import Any
+
+from pydantic import BaseModel
+
+
 class DomainError(Exception):
     code: str
     message: str
@@ -51,3 +56,19 @@ class InvalidPassword(DomainError):
 
 def error_body(code: str, message: str) -> dict[str, dict[str, str]]:
     return {"error": {"code": code, "message": message}}
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+
+
+class ErrorOut(BaseModel):
+    """Shape of every error response; validation_error also carries `details`."""
+
+    error: ErrorDetail
+
+
+def error_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    """For `responses=`: makes /docs show the real error body."""
+    return {status: {"model": ErrorOut} for status in statuses}

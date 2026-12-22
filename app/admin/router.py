@@ -15,9 +15,15 @@ from app.admin.schemas import (
 )
 from app.auth.deps import require_admin
 from app.db import get_session
+from app.errors import error_responses
 
 # read-only by design: only GET routes belong here
-router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+router = APIRouter(
+    prefix="/admin",
+    tags=["admin"],
+    dependencies=[Depends(require_admin)],
+    responses=error_responses(401, 403, 422),
+)
 
 
 @router.get("/accounts", response_model=AdminAccountPage)

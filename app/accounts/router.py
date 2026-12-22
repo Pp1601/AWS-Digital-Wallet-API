@@ -15,11 +15,11 @@ from app.accounts.schemas import (
 )
 from app.auth.deps import get_current_user
 from app.db import get_session
-from app.errors import IdempotencyKeyRequired
+from app.errors import IdempotencyKeyRequired, error_responses
 from app.idempotency import Response, hash_request, run_idempotent
 from app.models import Account, User
 
-router = APIRouter(prefix="/accounts", tags=["accounts"])
+router = APIRouter(prefix="/accounts", tags=["accounts"], responses=error_responses(401))
 
 
 @router.post("", status_code=201, response_model=AccountOut)
@@ -32,7 +32,7 @@ def create_account(
     return account
 
 
-@router.get("/{account_id}", response_model=AccountOut)
+@router.get("/{account_id}", response_model=AccountOut, responses=error_responses(404, 422))
 def get_account(
     account_id: uuid.UUID,
     session: Annotated[Session, Depends(get_session)],
@@ -41,7 +41,9 @@ def get_account(
     return service.get_account(session, account_id, user.id)
 
 
-@router.get("/{account_id}/statement", response_model=StatementPage)
+@router.get(
+    "/{account_id}/statement", response_model=StatementPage, responses=error_responses(404, 422)
+)
 def get_statement(
     account_id: uuid.UUID,
     session: Annotated[Session, Depends(get_session)],
@@ -55,7 +57,12 @@ def get_statement(
     return StatementPage(items=items, next_before_id=next_before_id)
 
 
-@router.post("/{account_id}/deposits", status_code=201, response_model=DepositOut)
+@router.post(
+    "/{account_id}/deposits",
+    status_code=201,
+    response_model=DepositOut,
+    responses=error_responses(400, 404, 409, 422),
+)
 def create_deposit(
     account_id: uuid.UUID,
     body: DepositIn,

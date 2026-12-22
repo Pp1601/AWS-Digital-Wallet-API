@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.accounts.service import get_account
 from app.auth.deps import get_current_user
 from app.db import get_session
-from app.errors import IdempotencyKeyRequired
+from app.errors import IdempotencyKeyRequired, error_responses
 from app.idempotency import Response, hash_request, run_idempotent
 from app.models import User
 from app.transfers import service
@@ -16,7 +16,12 @@ from app.transfers.schemas import TransferIn, TransferOut
 router = APIRouter(prefix="/transfers", tags=["transfers"])
 
 
-@router.post("", status_code=201, response_model=TransferOut)
+@router.post(
+    "",
+    status_code=201,
+    response_model=TransferOut,
+    responses=error_responses(400, 401, 404, 409, 422),
+)
 def create_transfer(
     body: TransferIn,
     request: Request,
