@@ -1,7 +1,10 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
+
+from app.transfers.schemas import Amount
 
 
 class AccountOut(BaseModel):
@@ -10,3 +13,14 @@ class AccountOut(BaseModel):
     id: uuid.UUID
     balance_cents: int
     created_at: datetime
+
+
+class DepositIn(BaseModel):
+    amount_cents: Amount
+
+
+class DepositOut(BaseModel):
+    transaction_id: int
+    type: Literal["deposit"]
+    amount_cents: int
+    balance_cents: int

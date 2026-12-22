@@ -1,12 +1,15 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.accounts import service
-from app.accounts.schemas import AccountOut
+from app.accounts.schemas import AccountOut, DepositIn, DepositOut
 from app.db import get_session
+from app.errors import IdempotencyKeyRequired
+from app.idempotency import Response, hash_request, run_idempotent
 from app.models import Account
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
@@ -24,3 +27,32 @@ def get_account(
     account_id: uuid.UUID, session: Annotated[Session, Depends(get_session)]
 ) -> Account:
     return service.get_account(session, account_id)
+
+
+@router.post("/{account_id}/deposits", status_code=201, response_model=DepositOut)
+def create_deposit(
+    account_id: uuid.UUID,
+    body: DepositIn,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    key: Annotated[
+        str | None, Header(alias="Idempotency-Key", min_length=1, max_length=128)
+    ] = None,
+) -> JSONResponse:
+    if key is None:
+        raise IdempotencyKeyRequired()
+
+    def action() -> Response:
+        transaction = service.deposit(session, account_id, body.amount_cents)
+        result = DepositOut(
+            transaction_id=transaction.id,
+            type="deposit",
+            amount_cents=transaction.amount_cents,
+            balance_cents=service.get_account(session, account_id).balance_cents,
+        )
+        return 201, result.model_dump(mode="json")
+
+    request_hash = hash_request("POST", request.url.path, body.model_dump(mode="json"))
+    status, payload = run_idempotent(session, key, request_hash, action)
+    session.commit()  # also for stored DomainError responses, so a replay returns them
+    return JSONResponse(payload, status_code=status)
