@@ -124,8 +124,15 @@ Para a próxima página, envie em `before_id` o valor de `next_before_id` da res
 
 O cadastro público só cria usuários comuns. O primeiro admin é criado por linha de comando:
 
+Primeiro leia a senha (digite-a e tecle Enter; ela não fica no histórico do shell):
+
 ```bash
-read -rs ADMIN_PASSWORD && export ADMIN_PASSWORD   # digite a senha e Enter; não fica no histórico do shell (bash)
+read -rs ADMIN_PASSWORD && export ADMIN_PASSWORD
+```
+
+Depois rode um dos comandos:
+
+```bash
 uv run python -m app.cli create-admin --email admin@example.com
 
 # ou dentro do container da API
