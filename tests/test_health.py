@@ -2,7 +2,10 @@ import io
 import json
 import logging
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+
+from app.db import get_session
 
 
 def test_health_ok(client: TestClient) -> None:
@@ -29,3 +32,17 @@ def test_request_id_generated_and_logged_as_json(client: TestClient) -> None:
     request_id = response.headers["X-Request-ID"]
     lines = [json.loads(line) for line in stream.getvalue().splitlines()]
     assert any(line["request_id"] == request_id for line in lines)
+
+
+def test_unhandled_error_keeps_request_id(client: TestClient) -> None:
+    def broken_session() -> None:
+        raise RuntimeError("db down")
+
+    assert isinstance(client.app, FastAPI)
+    client.app.dependency_overrides[get_session] = broken_session
+
+    response = client.get("/health", headers={"X-Request-ID": "boom-1"})
+
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "internal_error"
+    assert response.headers["X-Request-ID"] == "boom-1"

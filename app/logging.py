@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 
 from fastapi import Request, Response
+from fastapi.responses import JSONResponse
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 logger = logging.getLogger("app")
@@ -45,10 +46,14 @@ async def request_id_middleware(
 ) -> Response:
     # client-controlled value: cap its length before echoing and logging it
     request_id = request.headers.get("X-Request-ID", "")[:128] or str(uuid.uuid4())
-    # not reset on purpose: uvicorn logs unhandled errors after this returns
     request_id_var.set(request_id)
     start = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("unhandled error")
+        error = {"code": "internal_error", "message": "Internal server error"}
+        response = JSONResponse({"error": error}, status_code=500)
     response.headers["X-Request-ID"] = request_id
     logger.info(
         "%s %s %s %.1fms",
