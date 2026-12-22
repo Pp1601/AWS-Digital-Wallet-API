@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.errors import DomainError, IdempotencyConflict
+from app.errors import DomainError, IdempotencyConflict, error_body
 from app.models import IdempotencyRecord
 
 Response = tuple[int, dict[str, Any]]
@@ -42,7 +42,7 @@ def run_idempotent(
         with session.begin_nested():
             status, body = action()
     except DomainError as exc:
-        status, body = exc.status, {"error": {"code": exc.code, "message": exc.message}}
+        status, body = exc.status, error_body(exc.code, exc.message)
 
     record = session.get_one(IdempotencyRecord, key)
     record.status_code, record.response_body = status, body

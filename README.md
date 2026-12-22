@@ -21,7 +21,7 @@ flowchart LR
 
 - **Routers** (`app/accounts/router.py`, `app/transfers/router.py`): traduzem HTTP, validam a entrada com Pydantic e controlam o commit.
 - **Services** (`service.py`): regras de negócio e acesso ao banco, sem dependência do FastAPI.
-- **Transversais**: `app/idempotency.py`, `app/errors.py` (formato de erro) e `app/logging.py` (logs em JSON com `X-Request-ID`).
+- **Transversais**: `app/idempotency.py`, `app/errors.py` (exceções de domínio e formato de erro), `app/error_handlers.py` (tradução para HTTP) e `app/logging.py` (logs em JSON com `X-Request-ID`).
 - **Esquema**: somente por migrações Alembic (`migrations/`).
 
 ## Como rodar

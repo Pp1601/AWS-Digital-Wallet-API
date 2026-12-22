@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.accounts.router import router as accounts_router
 from app.config import settings
 from app.db import get_session
-from app.errors import register_error_handlers
+from app.error_handlers import register_error_handlers
 from app.logging import request_id_middleware, setup_logging
 from app.transfers.router import router as transfers_router
 

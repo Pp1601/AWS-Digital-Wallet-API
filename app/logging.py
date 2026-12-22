@@ -9,6 +9,8 @@ from contextvars import ContextVar
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 
+from app.errors import error_body
+
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 logger = logging.getLogger("app")
 
@@ -52,8 +54,8 @@ async def request_id_middleware(
         response = await call_next(request)
     except Exception:
         logger.exception("unhandled error")
-        error = {"code": "internal_error", "message": "Internal server error"}
-        response = JSONResponse({"error": error}, status_code=500)
+        body = error_body("internal_error", "Internal server error")
+        response = JSONResponse(body, status_code=500)
     response.headers["X-Request-ID"] = request_id
     logger.info(
         "%s %s %s %.1fms",
