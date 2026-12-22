@@ -4,8 +4,10 @@ from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.accounts.router import router as accounts_router
 from app.config import settings
 from app.db import get_session
+from app.errors import register_error_handlers
 from app.logging import request_id_middleware, setup_logging
 
 
@@ -18,5 +20,7 @@ def create_app() -> FastAPI:
     setup_logging(settings.log_level)
     app = FastAPI(title="Digital Wallet API")
     app.middleware("http")(request_id_middleware)
+    register_error_handlers(app)
     app.get("/health")(health)
+    app.include_router(accounts_router)
     return app

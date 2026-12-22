@@ -35,6 +35,9 @@ _use_test_database()
 from app.db import SessionLocal, engine  # noqa: E402
 from app.main import create_app  # noqa: E402
 
+# the fixtures below TRUNCATE: never let them reach the dev database
+assert engine.url.database.endswith("_test")
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _migrated_database() -> None:
