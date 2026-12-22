@@ -2,6 +2,7 @@ class DomainError(Exception):
     code: str
     message: str
     status: int
+    headers: dict[str, str] | None = None
 
 
 class AccountNotFound(DomainError):
@@ -25,6 +26,19 @@ class IdempotencyConflict(DomainError):
 class IdempotencyKeyRequired(DomainError):
     code, status = "idempotency_key_required", 400
     message = "Idempotency-Key header is required"
+
+
+class EmailTaken(DomainError):
+    code, status, message = "email_taken", 409, "Email already registered"
+
+
+class InvalidCredentials(DomainError):
+    code, status, message = "invalid_credentials", 401, "Invalid email or password"
+
+
+class InvalidToken(DomainError):
+    code, status, message = "invalid_token", 401, "Invalid token"
+    headers = {"WWW-Authenticate": "Bearer"}
 
 
 def error_body(code: str, message: str) -> dict[str, dict[str, str]]:

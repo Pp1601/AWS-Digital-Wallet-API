@@ -27,7 +27,7 @@ flowchart LR
 ## Como rodar
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # depois preencha JWT_SECRET (o comando para gerar está no arquivo)
 docker compose up --build
 ```
 

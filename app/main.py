@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.accounts.router import router as accounts_router
+from app.auth.router import router as auth_router
 from app.config import settings
 from app.db import get_session
 from app.error_handlers import register_error_handlers
@@ -23,6 +24,7 @@ def create_app() -> FastAPI:
     app.middleware("http")(request_id_middleware)
     register_error_handlers(app)
     app.get("/health")(health)
+    app.include_router(auth_router)
     app.include_router(accounts_router)
     app.include_router(transfers_router)
     return app

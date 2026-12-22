@@ -31,6 +31,7 @@ def _use_test_database() -> None:
 
 
 _use_test_database()
+os.environ.setdefault("JWT_SECRET", "test-only-jwt-secret-never-use-outside-the-test-suite")
 
 from app.db import SessionLocal, engine  # noqa: E402
 from app.main import create_app  # noqa: E402
@@ -50,7 +51,7 @@ def _clean_tables() -> Iterator[None]:
     with engine.begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE accounts, transactions, ledger_entries, idempotency_records "
+                "TRUNCATE accounts, transactions, ledger_entries, idempotency_records, users "
                 "RESTART IDENTITY CASCADE"
             )
         )

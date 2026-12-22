@@ -7,7 +7,7 @@ from app.errors import DomainError, error_body
 
 
 def _domain_error(request: Request, exc: DomainError) -> JSONResponse:
-    return JSONResponse(error_body(exc.code, exc.message), exc.status)
+    return JSONResponse(error_body(exc.code, exc.message), exc.status, exc.headers)
 
 
 def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
