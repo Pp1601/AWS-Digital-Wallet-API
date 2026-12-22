@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 
 class DomainError(Exception):
@@ -56,7 +57,15 @@ def _validation_error(request: Request, exc: RequestValidationError) -> JSONResp
     return JSONResponse({"error": error}, 422)
 
 
+def _http_error(request: Request, exc: HTTPException) -> JSONResponse:
+    # unknown route, wrong method, and any HTTPException (FastAPI's subclasses Starlette's)
+    code = {404: "not_found", 405: "method_not_allowed"}.get(exc.status_code, "http_error")
+    error = {"code": code, "message": exc.detail}
+    return JSONResponse({"error": error}, exc.status_code, exc.headers)
+
+
 def register_error_handlers(app: FastAPI) -> None:
     # Starlette types handlers as taking Exception, hence the ignores
     app.add_exception_handler(DomainError, _domain_error)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, _validation_error)  # type: ignore[arg-type]
+    app.add_exception_handler(HTTPException, _http_error)  # type: ignore[arg-type]
