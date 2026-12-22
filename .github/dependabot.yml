@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # "uv" is the Dependabot ecosystem that updates uv.lock ("pip" would not)
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directories:
+      - /infra/**
+    schedule:
+      interval: weekly

@@ -1,0 +1,8 @@
+**/__pycache__
+.venv
+.git
+.env
+.superpowers
+.pytest_cache
+.mypy_cache
+.ruff_cache
