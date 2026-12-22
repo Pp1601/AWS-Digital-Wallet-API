@@ -10,6 +10,8 @@ RUN useradd --system --uid 10001 app
 WORKDIR /app
 COPY --from=build /app/.venv .venv
 COPY app app
+COPY migrations migrations
+COPY alembic.ini .
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000
