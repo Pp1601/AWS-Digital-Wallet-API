@@ -158,7 +158,7 @@ curl -s 'localhost:8000/admin/transactions?type=transfer&from=2026-01-01&to=2026
 
 ## Resultados
 
-- 98 testes automatizados, 99% de cobertura de `app/` (`uv run pytest --cov=app`). O CI exige no mínimo 85%.
+- 100 testes automatizados, 99% de cobertura de `app/` (`uv run pytest --cov=app`). O CI exige no mínimo 85%.
 - 50 transferências concorrentes de 100 centavos sobre um saldo de 1000: exatamente 10 concluídas, 40 recusadas com `insufficient_funds`, saldo final 0 (`test_concurrent_transfers_never_negative`).
 - 40 transferências cruzadas simultâneas entre duas contas: nenhuma falha e nenhum deadlock (`test_crossed_transfers_no_deadlock`).
 
