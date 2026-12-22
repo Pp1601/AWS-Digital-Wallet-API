@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.accounts import service
-from app.models import LedgerEntry, Transaction
+from app.models import IdempotencyRecord, LedgerEntry, Transaction
 
 
 def _new_account(client: TestClient) -> str:
@@ -97,15 +97,16 @@ def test_deposit_invalid_amount_422(client: TestClient, amount: object) -> None:
     assert _balance(client, account_id) == 0
 
 
-def test_deposit_unknown_account_404(client: TestClient) -> None:
+def test_deposit_unknown_account_404(client: TestClient, db_session: Session) -> None:
     account_id = str(uuid.uuid4())
 
     response = _deposit(client, account_id, 1_000)
+    # the stored error is committed, not rolled back with the request
+    assert db_session.get_one(IdempotencyRecord, "k1").status_code == 404
     replay = _deposit(client, account_id, 1_000)
 
     assert response.status_code == replay.status_code == 404
     assert response.json()["error"]["code"] == "account_not_found"
-    # the stored error is committed, so the replay returns it
     assert replay.json() == response.json()
 
 
