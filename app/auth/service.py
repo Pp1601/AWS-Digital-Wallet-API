@@ -55,14 +55,14 @@ def authenticate(session: Session, email: str, password: str) -> str:
         "iat": now,
         "exp": now + timedelta(seconds=TOKEN_TTL_SECONDS),
     }
-    return jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
+    return jwt.encode(claims, settings.jwt_secret.get_secret_value(), algorithm="HS256")
 
 
 def get_token_user(session: Session, token: str) -> User:
     try:
         claims = jwt.decode(
             token,
-            settings.jwt_secret,
+            settings.jwt_secret.get_secret_value(),
             algorithms=["HS256"],
             options={"require": ["sub", "iat", "exp"]},
         )

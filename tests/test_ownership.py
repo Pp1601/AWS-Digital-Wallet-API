@@ -121,3 +121,17 @@ def test_same_idempotency_key_different_users_no_conflict(
     assert _deposit(client, bob, second, 200, "same-key").json() == by_bob.json()
     assert _balance(client, ana, first) == 100
     assert _balance(client, bob, second) == 200
+
+
+def test_others_replay_of_an_idempotent_deposit_404(
+    client: TestClient, ana: Headers, bob: Headers
+) -> None:
+    account = _account(client, ana)
+    stored = _deposit(client, ana, account, 100, "k")
+    assert stored.status_code == 201
+
+    replay = _deposit(client, bob, account, 100, "k")
+
+    _assert_not_found(replay)
+    assert replay.json() != stored.json()
+    assert _balance(client, ana, account) == 100

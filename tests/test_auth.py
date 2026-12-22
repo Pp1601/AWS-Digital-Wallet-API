@@ -53,7 +53,9 @@ def _bearer(token: str) -> dict[str, str]:
 def _sign(claims: dict[str, Any], secret: str | None = None) -> str:
     now = datetime.now(UTC)
     defaults = {"sub": str(uuid.uuid4()), "iat": now, "exp": now + timedelta(minutes=30)}
-    return jwt.encode(defaults | claims, secret or settings.jwt_secret, algorithm="HS256")
+    return jwt.encode(
+        defaults | claims, secret or settings.jwt_secret.get_secret_value(), algorithm="HS256"
+    )
 
 
 def test_register_and_login(me_client: TestClient) -> None:
@@ -70,7 +72,7 @@ def test_register_and_login(me_client: TestClient) -> None:
     assert login.status_code == 200
     token = login.json()["access_token"]
     assert login.json() == {"access_token": token, "token_type": "bearer", "expires_in": 1800}
-    claims = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+    claims = jwt.decode(token, settings.jwt_secret.get_secret_value(), algorithms=["HS256"])
     assert (claims["sub"], claims["role"]) == (user_id, "user")
     assert claims["exp"] - claims["iat"] == 1800
     assert me_client.get("/_me", headers=_bearer(token)).json() == {"id": user_id}
