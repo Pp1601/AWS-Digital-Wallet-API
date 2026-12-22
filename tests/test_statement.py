@@ -75,3 +75,12 @@ def test_statement_unknown_account_404(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "account_not_found"
+
+
+def test_statement_before_id_above_bigint_422(client: TestClient) -> None:
+    account = _account(client)
+
+    response = client.get(f"/accounts/{account}/statement", params={"before_id": 2**63})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"

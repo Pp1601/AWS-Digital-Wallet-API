@@ -40,7 +40,7 @@ def get_statement(
     account_id: uuid.UUID,
     session: Annotated[Session, Depends(get_session)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    before_id: Annotated[int | None, Query(ge=1)] = None,
+    before_id: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
 ) -> StatementPage:
     rows = service.get_statement(session, account_id, limit, before_id)
     items = [StatementItem.model_validate(row) for row in rows]
