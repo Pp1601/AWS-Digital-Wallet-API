@@ -2,6 +2,7 @@ import hashlib
 import json
 from collections.abc import Callable
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -20,18 +21,23 @@ def hash_request(method: str, path: str, body: dict[str, Any]) -> str:
 
 
 def run_idempotent(
-    session: Session, key: str, request_hash: str, action: Callable[[], Response]
+    session: Session,
+    user_id: UUID,
+    key: str,
+    request_hash: str,
+    action: Callable[[], Response],
 ) -> Response:
-    """Run action once per key. Never commits: the record lives in the caller's transaction."""
+    """Run action once per (user, key). Never commits: the caller owns the transaction."""
     # a concurrent INSERT of the same key blocks here until the other transaction ends
     inserted = session.scalar(
         insert(IdempotencyRecord)
-        .values(key=key, request_hash=request_hash)
-        .on_conflict_do_nothing(index_elements=["key"])
+        .values(user_id=user_id, key=key, request_hash=request_hash)
+        .on_conflict_do_nothing(index_elements=["user_id", "key"])
         .returning(IdempotencyRecord.key)
     )
+    identity = {"user_id": user_id, "key": key}
     if inserted is None:
-        record = session.get_one(IdempotencyRecord, key, populate_existing=True)
+        record = session.get_one(IdempotencyRecord, identity, populate_existing=True)
         if record.request_hash != request_hash:
             raise IdempotencyConflict()
         assert record.status_code is not None and record.response_body is not None
@@ -44,7 +50,7 @@ def run_idempotent(
     except DomainError as exc:
         status, body = exc.status, error_body(exc.code, exc.message)
 
-    record = session.get_one(IdempotencyRecord, key)
+    record = session.get_one(IdempotencyRecord, identity)
     record.status_code, record.response_body = status, body
     session.flush()
     return status, body

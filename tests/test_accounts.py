@@ -1,7 +1,10 @@
 import uuid
 from datetime import datetime
 
+import pytest
 from fastapi.testclient import TestClient
+
+pytestmark = pytest.mark.usefixtures("authenticated")
 
 
 def test_create_account_starts_at_zero(client: TestClient) -> None:

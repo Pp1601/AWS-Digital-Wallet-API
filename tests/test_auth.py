@@ -25,7 +25,7 @@ def _me(user: Annotated[User, Depends(get_current_user)]) -> dict[str, str]:
 
 @pytest.fixture
 def me_client() -> Iterator[TestClient]:
-    # no route is protected yet, so the dependency is exercised through a test-only one
+    # exercises the dependency on its own, through a test-only route
     app = create_app()
     app.get("/_me")(_me)
     with TestClient(app) as test_client:

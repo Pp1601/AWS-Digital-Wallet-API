@@ -47,9 +47,11 @@ class Account(Base):
     __tablename__ = "accounts"
     __table_args__ = (
         CheckConstraint("balance_cents >= 0", name="ck_accounts_balance_non_negative"),
+        Index("ix_accounts_owner_id", "owner_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     balance_cents: Mapped[int] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -83,6 +85,7 @@ class LedgerEntry(Base):
 class IdempotencyRecord(Base):
     __tablename__ = "idempotency_records"
 
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     key: Mapped[str] = mapped_column(String(128), primary_key=True)
     request_hash: Mapped[str] = mapped_column(String(64))
     # both NULL while the request is still in progress

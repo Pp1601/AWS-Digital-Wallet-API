@@ -8,7 +8,11 @@ from app.models import Account, LedgerEntry, Transaction
 
 
 def transfer(
-    session: Session, from_id: uuid.UUID, to_id: uuid.UUID, amount_cents: int
+    session: Session,
+    owner_id: uuid.UUID,
+    from_id: uuid.UUID,
+    to_id: uuid.UUID,
+    amount_cents: int,
 ) -> Transaction:
     if from_id == to_id:
         raise SameAccount()
@@ -24,6 +28,9 @@ def transfer(
     if from_id not in accounts or to_id not in accounts:
         raise AccountNotFound()
     source, destination = accounts[from_id], accounts[to_id]
+    # only the source must be the caller's; checked before the balance so nothing leaks
+    if source.owner_id != owner_id:
+        raise AccountNotFound()
     if source.balance_cents < amount_cents:
         raise InsufficientFunds()
     transaction = Transaction(
