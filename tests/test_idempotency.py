@@ -66,7 +66,7 @@ def test_domain_error_response_is_stored_and_replayed(db_session: Session) -> No
 
 
 def test_parallel_same_key_runs_once() -> None:
-    barrier = threading.Barrier(2)
+    barrier = threading.Barrier(2, timeout=30)
     lock = threading.Lock()
     calls = 0
     results: list[tuple[int, dict[str, Any]]] = []

@@ -145,7 +145,7 @@ def test_transfer_replay_does_not_double(client: TestClient, db_session: Session
 
 def test_concurrent_transfers_never_negative(db_session: Session) -> None:
     source, destination = _account_with(db_session, 1_000), _account_with(db_session, 0)
-    barrier = threading.Barrier(50)
+    barrier = threading.Barrier(50, timeout=30)
 
     with ThreadPoolExecutor(max_workers=50) as pool:
         results = list(
@@ -165,7 +165,7 @@ def test_concurrent_transfers_never_negative(db_session: Session) -> None:
 
 def test_crossed_transfers_no_deadlock(db_session: Session) -> None:
     a, b = _account_with(db_session, 10_000), _account_with(db_session, 10_000)
-    barrier = threading.Barrier(40)
+    barrier = threading.Barrier(40, timeout=30)
     results: list[Response] = []
     errors: list[BaseException] = []
 
