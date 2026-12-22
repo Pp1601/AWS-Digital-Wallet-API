@@ -113,4 +113,4 @@ Os testes de concorrência usam threads e sessões próprias contra um PostgreSQ
 - **v0.3:** infraestrutura na AWS com Terraform, sob demanda.
 - **v0.4:** CI/CD e números medidos na AWS.
 
-Mudanças por versão no [CHANGELOG](CHANGELOG.md). Desenho completo em [docs/superpowers/specs](docs/superpowers/specs/2026-12-22-carteira-digital-design.md).
+Mudanças por versão no [CHANGELOG](CHANGELOG.md).
