@@ -92,7 +92,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 
 ## Entrega v0.1 (branch `v0.1`): API local, regras de negócio e CI
 
-### Tarefa 1: Esqueleto, qualidade e CI
+### Task 1: Esqueleto, qualidade e CI
 
 **Files:** criar `pyproject.toml`, `app/main.py`, `app/config.py`, `app/db.py`, `app/logging.py`, `Dockerfile` (multi-stage, usuário não root), `docker-compose.yml` (serviços `db` postgres:16 e `api`), `.env.example`, `.gitignore`, `.pre-commit-config.yaml` (ruff, gitleaks), `.github/workflows/ci.yml`, `.github/pull_request_template.md`, `.github/dependabot.yml`, `tests/conftest.py`, `tests/test_health.py`.
 
@@ -106,7 +106,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] O CI roda ruff, mypy, pytest com cobertura e gitleaks, com um service container do Postgres 16. Abrir um PR de rascunho para conferir que fica verde.
 - [ ] Commit `chore: scaffold project, quality tooling and CI`.
 
-### Tarefa 2: Esquema do banco e migração inicial
+### Task 2: Esquema do banco e migração inicial
 
 **Files:** criar `app/models.py`, `migrations/` (`alembic init`), `migrations/versions/0001_initial.py` e `tests/test_schema.py`.
 
@@ -124,7 +124,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] Rodar `uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head`, depois os testes. Esperado: sem erro e PASS.
 - [ ] Commit `feat: initial schema with balance and amount constraints`.
 
-### Tarefa 3: Contas (criar e consultar)
+### Task 3: Contas (criar e consultar)
 
 **Files:** criar `app/errors.py`, `app/accounts/{router,service,schemas}.py` e `tests/test_accounts.py`.
 
@@ -139,7 +139,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] Falhar, implementar, passar.
 - [ ] Commit `feat: create and fetch accounts`.
 
-### Tarefa 4: Idempotência
+### Task 4: Idempotência
 
 **Files:** criar `app/idempotency.py` e `tests/test_idempotency.py`.
 
@@ -154,7 +154,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] Falhar, implementar, passar.
 - [ ] Commit `feat: idempotency records stored in the same transaction`.
 
-### Tarefa 5: Depósitos
+### Task 5: Depósitos
 
 **Files:** criar `app/transfers/schemas.py`, modificar `app/accounts/{router,service}.py` e criar `tests/test_deposits.py`.
 
@@ -174,7 +174,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] Falhar, implementar, passar.
 - [ ] Commit `feat: idempotent deposits`.
 
-### Tarefa 6: Transferências com trava de linha
+### Task 6: Transferências com trava de linha
 
 **Files:** criar `app/transfers/{router,service}.py` e `tests/test_transfers.py`.
 
@@ -194,7 +194,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] Falhar, implementar, passar (rodar os testes de concorrência 5 vezes com `pytest --count=5` usando pytest-repeat para pegar instabilidade).
 - [ ] Commit `feat: transfers with ordered row locks`.
 
-### Tarefa 7: Extrato paginado
+### Task 7: Extrato paginado
 
 **Files:** modificar `app/accounts/{router,service,schemas}.py` e criar `tests/test_statement.py`.
 
@@ -210,7 +210,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] Falhar, implementar, passar.
 - [ ] Commit `feat: paginated account statement`.
 
-### Tarefa 8: Fechamento da v0.1
+### Task 8: Fechamento da v0.1
 
 - [ ] README com: o que o projeto faz, um diagrama Mermaid da arquitetura local, como rodar (`cp .env.example .env && docker compose up`), as rotas com um exemplo de curl, as decisões (centavos, FOR UPDATE ordenado, idempotência na mesma transação) e os números (cobertura e o teste de 50 transferências concorrentes).
 - [ ] Criar o CHANGELOG.md com `## v0.1.0` e o rascunho `docs/posts/v0.1.md`.
@@ -221,7 +221,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 
 ## Entrega v0.2 (branch `v0.2`): JWT e admin somente leitura
 
-### Tarefa 9: Cadastro, login e JWT
+### Task 9: Cadastro, login e JWT
 
 **Files:** criar `app/auth/{router,service,schemas,deps}.py`, `migrations/versions/0002_users.py` e `tests/test_auth.py`; adicionar `JWT_SECRET` ao `.env.example`.
 
@@ -242,7 +242,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] Falhar, implementar com `pwdlib` (argon2) e PyJWT, passar.
 - [ ] Commit `feat: user registration, login and JWT`.
 
-### Tarefa 10: Dono da conta e escopo da idempotência
+### Task 10: Dono da conta e escopo da idempotência
 
 **Files:** criar `migrations/versions/0003_ownership.py` (adiciona `accounts.owner_id` NOT NULL e `idempotency_records.user_id`, com a PK mudando para `(user_id, key)`); modificar os routers e services de accounts e transfers, `app/idempotency.py` e os testes existentes (as fixtures passam a criar um usuário e um cabeçalho `Authorization`).
 
@@ -264,7 +264,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] Falhar, implementar, passar a suíte inteira (os testes da v0.1 adaptados continuam verdes).
 - [ ] Commit `feat: account ownership and per-user idempotency`.
 
-### Tarefa 11: Papel de admin (somente leitura)
+### Task 11: Papel de admin (somente leitura)
 
 **Files:** criar `app/admin/{router,service,schemas}.py`, `app/cli.py` e `tests/test_admin.py`.
 
@@ -285,7 +285,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 - [ ] Falhar, implementar, passar.
 - [ ] Commit `feat: read-only admin role and bootstrap CLI`.
 
-### Tarefa 12: Fechamento da v0.2
+### Task 12: Fechamento da v0.2
 
 - [ ] Atualizar o README (fluxo de auth com curl, papéis e o comando de criar admin), o CHANGELOG `v0.2.0` e `docs/posts/v0.2.md`.
 - [ ] Rodar a suíte inteira com cobertura. Esperado: PASS e cobertura de pelo menos 85%.
@@ -297,7 +297,7 @@ Dockerfile, docker-compose.yml, pyproject.toml, .env.example, .pre-commit-config
 
 Nesta entrega o teste de cada tarefa é o `terraform validate`, o `tflint`, um `plan` limpo e, no fim, o smoke test contra o ambiente no ar. Sempre rodar `terraform destroy` ao terminar cada sessão de trabalho.
 
-### Tarefa 13: State remoto e rede
+### Task 13: State remoto e rede
 
 **Files:** criar `infra/bootstrap/main.tf` (bucket S3 com versionamento, criptografia e bloqueio de acesso público), `infra/envs/demo/{backend.tf,main.tf,variables.tf,outputs.tf}` e `infra/modules/network/*`; adicionar o job de Terraform ao `ci.yml` (fmt, validate e tflint).
 
@@ -312,7 +312,7 @@ Nesta entrega o teste de cada tarefa é o `terraform validate`, o `tflint`, um `
 - [ ] Rodar `plan` e conferir que só aparecem os recursos de rede.
 - [ ] Commit `infra: remote state and network module`.
 
-### Tarefa 14: ECR, RDS e segredos
+### Task 14: ECR, RDS e segredos
 
 **Files:** criar `infra/modules/ecr/*` e `infra/modules/rds/*`, e modificar `infra/envs/demo/main.tf`.
 
@@ -327,7 +327,7 @@ Nesta entrega o teste de cada tarefa é o `terraform validate`, o `tflint`, um `
 - [ ] Rodar validate, tflint e plan. Esperado: limpo e sem segredo em texto plano nas saídas (`sensitive = true`).
 - [ ] Commit `infra: ecr, rds and secrets`.
 
-### Tarefa 15: ECS Fargate, ALB, migração e smoke test
+### Task 15: ECS Fargate, ALB, migração e smoke test
 
 **Files:** criar `infra/modules/ecs/*` (cluster, task definition com 0.25 vCPU e 0.5 GB, service com 1 task, ALB HTTP na porta 80, target group com health check em `/health`, log group com retenção de 7 dias e roles de execução e de task com mínimo privilégio), `scripts/migrate.sh` (roda `alembic upgrade head` como `ecs run-task` avulsa) e `scripts/smoke.sh`.
 
@@ -346,7 +346,7 @@ Nesta entrega o teste de cada tarefa é o `terraform validate`, o `tflint`, um `
 
 ## Entrega v0.4 (branch `v0.4`): CI/CD e números finais
 
-### Tarefa 16: Deploy e destroy pelo GitHub Actions
+### Task 16: Deploy e destroy pelo GitHub Actions
 
 **Files:** criar `infra/bootstrap/github_oidc.tf` (provider OIDC e role assumível só pelo repositório, restrita ao environment `demo`), `.github/workflows/deploy.yml` e `.github/workflows/destroy.yml`.
 
@@ -360,7 +360,7 @@ Nesta entrega o teste de cada tarefa é o `terraform validate`, o `tflint`, um `
 - [ ] Rodar o destroy pelo Actions. Esperado: job verde e console vazio.
 - [ ] Commit `ci: oidc deploy and destroy workflows`.
 
-### Tarefa 17: Medição e fechamento
+### Task 17: Medição e fechamento
 
 **Files:** criar `scripts/concurrency_check.py` e modificar o README.
 
