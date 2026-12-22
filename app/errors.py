@@ -41,5 +41,13 @@ class InvalidToken(DomainError):
     headers = {"WWW-Authenticate": "Bearer"}
 
 
+class Forbidden(DomainError):
+    code, status, message = "forbidden", 403, "Admin access required"
+
+
+class InvalidPassword(DomainError):
+    code, status, message = "invalid_password", 422, "Password must have 8 to 128 characters"
+
+
 def error_body(code: str, message: str) -> dict[str, dict[str, str]]:
     return {"error": {"code": code, "message": message}}

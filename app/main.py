@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.accounts.router import router as accounts_router
+from app.admin.router import router as admin_router
 from app.auth.router import router as auth_router
 from app.config import settings
 from app.db import get_session
@@ -27,4 +28,5 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(accounts_router)
     app.include_router(transfers_router)
+    app.include_router(admin_router)
     return app

@@ -8,7 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.errors import EmailTaken, InvalidCredentials, InvalidToken
+from app.errors import (
+    EmailTaken,
+    InvalidCredentials,
+    InvalidPassword,
+    InvalidToken,
+)
 from app.models import User
 
 TOKEN_TTL_SECONDS = 1800
@@ -22,8 +27,14 @@ def _normalize(email: str) -> str:
     return email.strip().lower()
 
 
-def register(session: Session, email: str, password: str) -> User:
-    user = User(email=_normalize(email), password_hash=hasher.hash(password))
+def find_by_email(session: Session, email: str) -> User | None:
+    return session.scalar(select(User).where(User.email == _normalize(email)))
+
+
+def register(session: Session, email: str, password: str, role: str = "user") -> User:
+    if not 8 <= len(password) <= 128:  # also enforced by RegisterIn; the CLI skips the schema
+        raise InvalidPassword()
+    user = User(email=_normalize(email), password_hash=hasher.hash(password), role=role)
     session.add(user)
     try:
         session.flush()
@@ -33,7 +44,7 @@ def register(session: Session, email: str, password: str) -> User:
 
 
 def authenticate(session: Session, email: str, password: str) -> str:
-    user = session.scalar(select(User).where(User.email == _normalize(email)))
+    user = find_by_email(session, email)
     valid = hasher.verify(password, user.password_hash if user else _DUMMY_HASH)
     if user is None or not valid:
         raise InvalidCredentials()
