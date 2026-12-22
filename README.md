@@ -28,7 +28,7 @@ flowchart LR
 
 ```bash
 cp .env.example .env
-uv run python -c "import secrets; print(secrets.token_urlsafe(48))"   # copie o valor para JWT_SECRET no .env
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # copie o valor para JWT_SECRET no .env
 docker compose up --build
 ```
 
@@ -125,13 +125,18 @@ Para a próxima página, envie em `before_id` o valor de `next_before_id` da res
 O cadastro público só cria usuários comuns. O primeiro admin é criado por linha de comando:
 
 ```bash
-ADMIN_PASSWORD='<senha>' uv run python -m app.cli create-admin --email admin@example.com
+read -rs ADMIN_PASSWORD && export ADMIN_PASSWORD   # digite a senha e Enter; não fica no histórico do shell (bash)
+uv run python -m app.cli create-admin --email admin@example.com
 
 # ou dentro do container da API
-ADMIN_PASSWORD='<senha>' docker compose exec -e ADMIN_PASSWORD api python -m app.cli create-admin --email admin@example.com
+docker compose exec -e ADMIN_PASSWORD api python -m app.cli create-admin --email admin@example.com
 ```
 
-Se o e-mail já estiver cadastrado, o comando promove o usuário existente e mantém a senha dele. **Se aparecer `promoted` para um e-mail que você esperava ser novo, alguém o cadastrou antes: trate como incidente e não use essa conta.** Ela já está como admin, com a senha de quem a cadastrou; rebaixe-a ou remova-a direto no banco.
+Se o e-mail já estiver cadastrado, o comando promove o usuário existente e mantém a senha dele. **Se aparecer `promoted` para um e-mail que você esperava ser novo, alguém o cadastrou antes: trate como incidente e não use essa conta.** Ela já está como admin, com a senha de quem a cadastrou; rebaixe-a direto no banco (apagar o usuário falha se ele já tiver contas):
+
+```bash
+docker compose exec db psql -U wallet -d wallet -c "UPDATE users SET role='user' WHERE email='admin@example.com'"
+```
 
 ```bash
 curl -s 'localhost:8000/admin/transactions?type=transfer&from=2026-01-01&to=2026-02-01' \
