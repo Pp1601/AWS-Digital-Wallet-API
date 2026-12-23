@@ -9,25 +9,28 @@ from app.errors import AccountNotFound
 from app.models import Account, LedgerEntry, Transaction
 
 
-def create_account(session: Session) -> Account:
-    account = Account(balance_cents=0)
+def create_account(session: Session, owner_id: uuid.UUID) -> Account:
+    account = Account(owner_id=owner_id, balance_cents=0)
     session.add(account)
     session.flush()
     return account
 
 
-def get_account(session: Session, account_id: uuid.UUID) -> Account:
+def get_account(session: Session, account_id: uuid.UUID, owner_id: uuid.UUID) -> Account:
     account = session.get(Account, account_id)
-    if account is None:
+    # 404, not 403: do not reveal that someone else's account exists
+    if account is None or account.owner_id != owner_id:
         raise AccountNotFound()
     return account
 
 
-def deposit(session: Session, account_id: uuid.UUID, amount_cents: int) -> Transaction:
+def deposit(
+    session: Session, account_id: uuid.UUID, owner_id: uuid.UUID, amount_cents: int
+) -> Transaction:
     # populate_existing: an already loaded Account would otherwise keep its pre-lock balance
     account = session.scalar(
         select(Account)
-        .where(Account.id == account_id)
+        .where(Account.id == account_id, Account.owner_id == owner_id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
@@ -45,9 +48,13 @@ def deposit(session: Session, account_id: uuid.UUID, amount_cents: int) -> Trans
 
 
 def get_statement(
-    session: Session, account_id: uuid.UUID, limit: int, before_id: int | None
+    session: Session,
+    account_id: uuid.UUID,
+    owner_id: uuid.UUID,
+    limit: int,
+    before_id: int | None,
 ) -> Sequence[Row[tuple[int, int, str, int, datetime]]]:
-    get_account(session, account_id)  # 404 for an unknown account, not an empty page
+    get_account(session, account_id, owner_id)  # 404, not an empty page
     query = (
         select(
             LedgerEntry.id,

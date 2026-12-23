@@ -3,11 +3,11 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Account, Transaction
+from app.models import Account, Transaction, User
 
 
-def test_negative_balance_rejected_by_db(db_session: Session) -> None:
-    account = Account(balance_cents=0)
+def test_negative_balance_rejected_by_db(db_session: Session, user: User) -> None:
+    account = Account(owner_id=user.id, balance_cents=0)
     db_session.add(account)
     db_session.commit()
 
@@ -17,9 +17,9 @@ def test_negative_balance_rejected_by_db(db_session: Session) -> None:
 
 @pytest.mark.parametrize("amount_cents", [0, -1])
 def test_non_positive_transaction_amount_rejected_by_db(
-    db_session: Session, amount_cents: int
+    db_session: Session, user: User, amount_cents: int
 ) -> None:
-    account = Account(balance_cents=0)
+    account = Account(owner_id=user.id, balance_cents=0)
     db_session.add(account)
     db_session.commit()
 

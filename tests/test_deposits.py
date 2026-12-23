@@ -8,7 +8,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.accounts import service
-from app.models import IdempotencyRecord, LedgerEntry, Transaction
+from app.models import IdempotencyRecord, LedgerEntry, Transaction, User
+
+pytestmark = pytest.mark.usefixtures("authenticated")
 
 
 def _new_account(client: TestClient) -> str:
@@ -97,12 +99,12 @@ def test_deposit_invalid_amount_422(client: TestClient, amount: object) -> None:
     assert _balance(client, account_id) == 0
 
 
-def test_deposit_unknown_account_404(client: TestClient, db_session: Session) -> None:
+def test_deposit_unknown_account_404(client: TestClient, db_session: Session, user: User) -> None:
     account_id = str(uuid.uuid4())
 
     response = _deposit(client, account_id, 1_000)
     # the stored error is committed, not rolled back with the request
-    assert db_session.get_one(IdempotencyRecord, "k1").status_code == 404
+    assert db_session.get_one(IdempotencyRecord, (user.id, "k1")).status_code == 404
     replay = _deposit(client, account_id, 1_000)
 
     assert response.status_code == replay.status_code == 404
@@ -110,14 +112,16 @@ def test_deposit_unknown_account_404(client: TestClient, db_session: Session) ->
     assert replay.json() == response.json()
 
 
-def test_deposit_reads_balance_under_the_lock(client: TestClient, db_session: Session) -> None:
+def test_deposit_reads_balance_under_the_lock(
+    client: TestClient, db_session: Session, user: User
+) -> None:
     account_id = _new_account(client)
     # loaded before the lock, as an ownership check would do; then changed by someone else
-    stale = service.get_account(db_session, uuid.UUID(account_id))
+    stale = service.get_account(db_session, uuid.UUID(account_id), user.id)
     assert stale.balance_cents == 0
     _deposit(client, account_id, 1_000)
 
-    service.deposit(db_session, uuid.UUID(account_id), 500)
+    service.deposit(db_session, uuid.UUID(account_id), user.id, 500)
     db_session.commit()
 
     assert _balance(client, account_id) == 1_500

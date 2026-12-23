@@ -2,6 +2,7 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response as HttpResponse
 from sqlalchemy import func, select
@@ -10,14 +11,16 @@ from sqlalchemy.orm import Session
 from app.accounts import service as accounts
 from app.db import SessionLocal
 from app.idempotency import Response, hash_request, run_idempotent
-from app.models import Account, LedgerEntry
+from app.models import Account, LedgerEntry, User
 from app.transfers.service import transfer
 
+pytestmark = pytest.mark.usefixtures("authenticated")
 
-def _account_with(session: Session, balance: int) -> uuid.UUID:
-    account = accounts.create_account(session)
+
+def _account_with(session: Session, owner_id: uuid.UUID, balance: int) -> uuid.UUID:
+    account = accounts.create_account(session, owner_id)
     if balance:
-        accounts.deposit(session, account.id, balance)
+        accounts.deposit(session, account.id, owner_id, balance)
     session.commit()
     return account.id
 
@@ -51,24 +54,34 @@ def assert_ledger_matches_balance(session: Session) -> None:
 
 
 def _transfer_in_thread(
-    barrier: threading.Barrier, from_id: uuid.UUID, to_id: uuid.UUID, amount: int, key: str
+    barrier: threading.Barrier,
+    owner_id: uuid.UUID,
+    from_id: uuid.UUID,
+    to_id: uuid.UUID,
+    amount: int,
+    key: str,
 ) -> Response:
     """Same path as the router, minus HTTP: own session, run_idempotent, commit."""
     with SessionLocal() as session:
 
         def action() -> Response:
-            transaction = transfer(session, from_id, to_id, amount)
+            transaction = transfer(session, owner_id, from_id, to_id, amount)
             return 201, {"transaction_id": transaction.id}
 
         body = {"from_account_id": str(from_id), "to_account_id": str(to_id), "amount": amount}
         barrier.wait()
-        result = run_idempotent(session, key, hash_request("POST", "/transfers", body), action)
+        result = run_idempotent(
+            session, owner_id, key, hash_request("POST", "/transfers", body), action
+        )
         session.commit()
         return result
 
 
-def test_transfer_moves_money(client: TestClient, db_session: Session) -> None:
-    source, destination = _account_with(db_session, 1_000), _account_with(db_session, 0)
+def test_transfer_moves_money(client: TestClient, db_session: Session, user: User) -> None:
+    source, destination = (
+        _account_with(db_session, user.id, 1_000),
+        _account_with(db_session, user.id, 0),
+    )
 
     response = _transfer(client, source, destination, 300)
 
@@ -89,9 +102,12 @@ def test_transfer_moves_money(client: TestClient, db_session: Session) -> None:
 
 
 def test_transfer_insufficient_funds_422_and_nothing_written(
-    client: TestClient, db_session: Session
+    client: TestClient, db_session: Session, user: User
 ) -> None:
-    source, destination = _account_with(db_session, 100), _account_with(db_session, 0)
+    source, destination = (
+        _account_with(db_session, user.id, 100),
+        _account_with(db_session, user.id, 0),
+    )
     entries_before = _ledger_count(db_session)
 
     response = _transfer(client, source, destination, 101)
@@ -102,8 +118,8 @@ def test_transfer_insufficient_funds_422_and_nothing_written(
     assert _ledger_count(db_session) == entries_before
 
 
-def test_transfer_same_account_400(client: TestClient, db_session: Session) -> None:
-    account = _account_with(db_session, 1_000)
+def test_transfer_same_account_400(client: TestClient, db_session: Session, user: User) -> None:
+    account = _account_with(db_session, user.id, 1_000)
 
     response = _transfer(client, account, account, 100)
 
@@ -112,8 +128,10 @@ def test_transfer_same_account_400(client: TestClient, db_session: Session) -> N
     assert _balances(account) == [1_000]
 
 
-def test_transfer_unknown_destination_404(client: TestClient, db_session: Session) -> None:
-    source = _account_with(db_session, 1_000)
+def test_transfer_unknown_destination_404(
+    client: TestClient, db_session: Session, user: User
+) -> None:
+    source = _account_with(db_session, user.id, 1_000)
 
     response = _transfer(client, source, uuid.uuid4(), 100)
 
@@ -122,8 +140,8 @@ def test_transfer_unknown_destination_404(client: TestClient, db_session: Sessio
     assert _balances(source) == [1_000]
 
 
-def test_transfer_unknown_source_404(client: TestClient, db_session: Session) -> None:
-    destination = _account_with(db_session, 0)
+def test_transfer_unknown_source_404(client: TestClient, db_session: Session, user: User) -> None:
+    destination = _account_with(db_session, user.id, 0)
 
     response = _transfer(client, uuid.uuid4(), destination, 100)
 
@@ -132,8 +150,13 @@ def test_transfer_unknown_source_404(client: TestClient, db_session: Session) ->
     assert _balances(destination) == [0]
 
 
-def test_transfer_replay_does_not_double(client: TestClient, db_session: Session) -> None:
-    source, destination = _account_with(db_session, 1_000), _account_with(db_session, 0)
+def test_transfer_replay_does_not_double(
+    client: TestClient, db_session: Session, user: User
+) -> None:
+    source, destination = (
+        _account_with(db_session, user.id, 1_000),
+        _account_with(db_session, user.id, 0),
+    )
 
     first = _transfer(client, source, destination, 300)
     replay = _transfer(client, source, destination, 300)
@@ -143,14 +166,18 @@ def test_transfer_replay_does_not_double(client: TestClient, db_session: Session
     assert _balances(source, destination) == [700, 300]
 
 
-def test_concurrent_transfers_never_negative(db_session: Session) -> None:
-    source, destination = _account_with(db_session, 1_000), _account_with(db_session, 0)
+def test_concurrent_transfers_never_negative(db_session: Session, user: User) -> None:
+    source, destination = (
+        _account_with(db_session, user.id, 1_000),
+        _account_with(db_session, user.id, 0),
+    )
+    owner_id = user.id
     barrier = threading.Barrier(50, timeout=30)
 
     with ThreadPoolExecutor(max_workers=50) as pool:
         results = list(
             pool.map(
-                lambda i: _transfer_in_thread(barrier, source, destination, 100, f"c{i}"),
+                lambda i: _transfer_in_thread(barrier, owner_id, source, destination, 100, f"c{i}"),
                 range(50),
             )
         )
@@ -163,15 +190,16 @@ def test_concurrent_transfers_never_negative(db_session: Session) -> None:
     assert_ledger_matches_balance(db_session)
 
 
-def test_crossed_transfers_no_deadlock(db_session: Session) -> None:
-    a, b = _account_with(db_session, 10_000), _account_with(db_session, 10_000)
+def test_crossed_transfers_no_deadlock(db_session: Session, user: User) -> None:
+    a, b = _account_with(db_session, user.id, 10_000), _account_with(db_session, user.id, 10_000)
+    owner_id = user.id
     barrier = threading.Barrier(40, timeout=30)
     results: list[Response] = []
     errors: list[BaseException] = []
 
     def run(from_id: uuid.UUID, to_id: uuid.UUID, key: str) -> None:
         try:
-            results.append(_transfer_in_thread(barrier, from_id, to_id, 100, key))
+            results.append(_transfer_in_thread(barrier, owner_id, from_id, to_id, 100, key))
         except BaseException as exc:  # a deadlock surfaces as psycopg DeadlockDetected
             errors.append(exc)
 
@@ -189,8 +217,8 @@ def test_crossed_transfers_no_deadlock(db_session: Session) -> None:
     assert_ledger_matches_balance(db_session)
 
 
-def test_ledger_matches_balance(client: TestClient, db_session: Session) -> None:
-    a, b, c = (_account_with(db_session, amount) for amount in (5_000, 2_000, 0))
+def test_ledger_matches_balance(client: TestClient, db_session: Session, user: User) -> None:
+    a, b, c = (_account_with(db_session, user.id, amount) for amount in (5_000, 2_000, 0))
     _transfer(client, a, b, 1_500, "m1")
     _transfer(client, b, c, 3_000, "m2")
     _transfer(client, c, a, 4_000, "m3")  # insufficient: nothing written
@@ -200,8 +228,13 @@ def test_ledger_matches_balance(client: TestClient, db_session: Session) -> None
     assert_ledger_matches_balance(db_session)
 
 
-def test_transfer_requires_idempotency_key_400(client: TestClient, db_session: Session) -> None:
-    source, destination = _account_with(db_session, 1_000), _account_with(db_session, 0)
+def test_transfer_requires_idempotency_key_400(
+    client: TestClient, db_session: Session, user: User
+) -> None:
+    source, destination = (
+        _account_with(db_session, user.id, 1_000),
+        _account_with(db_session, user.id, 0),
+    )
     body = {"from_account_id": str(source), "to_account_id": str(destination), "amount_cents": 1}
 
     response = client.post("/transfers", json=body)
